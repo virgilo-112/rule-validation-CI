@@ -17,7 +17,7 @@
   </rule>
 
   <rule id="100102" level="12">
-    <if_group>sysmon_event13</if_group>
+    <if_group>sysmon_event_13</if_group>
     <field name="win.eventdata.targetObject"
            type="pcre2">(?i)\\Winlogon\\SpecialAccounts\\UserList\\</field>
     <field name="win.eventdata.details"
