@@ -1,0 +1,16 @@
+{
+  "rule": "rules/windows/account_creation.xml",
+  "logtest_compatibility": "windows_eventchannel_json",
+  "tests": [
+    {
+      "name": "net add user",
+      "event_file": "trigger.json",
+      "expected": "trigger"
+    },
+    {
+      "name": "net user",
+      "event_file": "no_trigger.json",
+      "expected": "no_trigger"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+<group name="windows,account_management,">
+
+  <rule id="100103" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image"
+           type="pcre2">(?i)\\(net|net1)\.exe$</field>
+    <field name="win.eventdata.commandLine"
+           type="pcre2">(?i)\buser\b.*\s/add\b</field>
+
+    <description>
+      Local user account creation using net.exe
+    </description>
+
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+
+    <group>attack.persistence,</group>
+  </rule>
+
+</group>
