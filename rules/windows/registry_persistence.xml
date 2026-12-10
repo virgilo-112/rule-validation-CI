@@ -16,4 +16,23 @@
     <group>attack.persistence,</group>
   </rule>
 
+  <rule id="100102" level="12">
+    <if_group>sysmon_event13</if_group>
+    <field name="win.eventdata.targetObject"
+           type="pcre2">(?i)\\Winlogon\\SpecialAccounts\\UserList\\</field>
+    <field name="win.eventdata.details"
+           type="pcre2">(?i)^DWORD \(0x00000000\)$</field>
+
+    <description>
+      Registry modification to hide a Windows user account from the sign-in screen
+    </description>
+
+    <mitre>
+      <id>T1112</id>
+    </mitre>
+
+    <group>attack.defense_evasion,</group>
+  </rule>
+
+
 </group>

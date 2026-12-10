@@ -13,5 +13,23 @@
         "user": "DESKTOP\\test"
       }
     }
+  },
+
+{
+  "win": {
+    "system": {
+      "providerName": "Microsoft-Windows-Sysmon",
+      "eventID": "13",
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "severityValue": "INFORMATION"
+    },
+    "eventdata": {
+      "image": "C:\\Windows\\System32\\reg.exe",
+      "targetObject": "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\SpecialAccounts\\UserList\\HiddenAdmin",
+      "details": "DWORD (0x00000001)",
+      "user": "DESKTOP\\test"
+    }
   }
+}
+
 ]
