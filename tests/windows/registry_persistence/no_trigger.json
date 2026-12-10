@@ -1,0 +1,17 @@
+[
+  {
+    "win": {
+      "system": {
+        "providerName": "Microsoft-Windows-Sysmon",
+        "eventID": "1",
+        "channel": "Microsoft-Windows-Sysmon/Operational",
+        "severityValue": "INFORMATION"
+      },
+      "eventdata": {
+        "image": "C:\\Windows\\System32\\reg.exe",
+        "commandLine": "reg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        "user": "DESKTOP\\test"
+      }
+    }
+  }
+]

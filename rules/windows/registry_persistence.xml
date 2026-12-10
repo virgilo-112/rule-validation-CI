@@ -1,0 +1,19 @@
+<group name="windows,registry,persistence,">
+
+  <rule id="100101" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine"
+           type="pcre2">(?i)reg(?:\.exe)?\s+add\s+.*CurrentVersion\\Run</field>
+
+    <description>
+      Registry Run key modification using reg.exe
+    </description>
+
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+
+    <group>attack.persistence,</group>
+  </rule>
+
+</group>

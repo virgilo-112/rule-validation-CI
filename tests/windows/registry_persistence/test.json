@@ -1,0 +1,16 @@
+{
+  "rule": "rules/windows/registry_persistence.xml",
+  "logtest_compatibility": "windows_eventchannel_json",
+  "tests": [
+    {
+      "name": "Registry Run key modification",
+      "event_file": "trigger.json",
+      "expected": "trigger"
+    },
+    {
+      "name": "Registry Run key query",
+      "event_file": "no_trigger.json",
+      "expected": "no_trigger"
+    }
+  ]
+}
