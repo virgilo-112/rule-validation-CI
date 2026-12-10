@@ -241,27 +241,50 @@ def run_manifest(manifest_path: Path) -> list[dict]:
                     temp_path = Path(temp_file.name)
 
                 try:
-                    completed = run_command([
-                        "bash",
-                        str(EVENT_SCRIPT),
-                        container,
-                        relative_rule_path,
-                        str(temp_path),
-                        expected,
-                    ])
 
-                    status = (
-                        "PASS" if completed.returncode == 0 else "FAIL"
+                    completed = run_command(
+                        [
+                            "bash",
+                            str(EVENT_SCRIPT),
+                            container,
+                            relative_rule_path,
+                            str(temp_path),
+                            expected,
+                        ],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
                     )
+
+                    # Preserve the original console output
+                    print(completed.stdout, end="", flush=True)
+
+                    status = "PASS" if completed.returncode == 0 else "FAIL"
+
+                    # Extract structured event results from Bash
+                    event_result = {}
+
+                    for line in completed.stdout.splitlines():
+                        if line.startswith("CI_RESULT_JSON:"):
+                            try:
+                                event_result = json.loads(
+                                    line.removeprefix("CI_RESULT_JSON:")
+                                )
+                            except json.JSONDecodeError:
+                                print("[WARNING] Invalid JSON result from test-event.sh")
+
+                            break
                 finally:
                     temp_path.unlink(missing_ok=True)
 
                 results.append({
                     "suite": suite_name,
-                    "test": f"{name} — event {index}",
+                    "test": name,
+                    "event": index,
+                    "expected": expected,
                     "status": status,
+                    **event_result,
                 })
-
     except (RuntimeError, OSError) as error:
         print(f"[ERROR] {error}", flush=True)
         results.append({
@@ -324,10 +347,32 @@ def main():
     print("=" * 60)
 
     for result in all_results:
+        event_number = result.get("event", "?")
+        expected = result.get("expected", "N/A")
+        actual = result.get("actual", "N/A")
+
         print(
-            f"[{result['status']}] "
+            f"\n[{result['status']}] "
             f"{result['suite']} :: {result['test']}"
         )
+        print(f"  Event:    {event_number}")
+        print(f"  Expected: {expected}")
+        print(f"  Actual:   {actual}")
+
+        matched_rules = result.get("matched_rules", [])
+
+        if matched_rules:
+            print("  Matched rules:")
+
+            for rule in matched_rules:
+                print(
+                    f"    - ID: {rule['id']} | "
+                    f"Level: {rule['level']} | "
+                    f"Description: {rule['description']}"
+                )
+        else:
+            print("  Matched rules: None")
+
 
     print("-" * 60)
     print(f"Total: {len(all_results)} | Passed: {passed} | Failed: {failed}")

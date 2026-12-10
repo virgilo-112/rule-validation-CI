@@ -63,36 +63,74 @@ fi
 
 echo "$OUTPUT"
 
-MATCHED_RULE=""
-MATCHED_LEVEL=""
+
+PHASE3_OUTPUT="$(sed -n \
+    '/\*\*Phase 3: Completed filtering (rules)\./,$p' \
+    <<< "$OUTPUT")"
+
+MATCHED_RULES=()
+MATCHED_LEVELS=()
+MATCHED_DESCRIPTIONS=()
+MATCHED_DETAILS=()
 
 for rule_id in "${RULE_IDS[@]}"; do
-    MATCHED_LINE="$(grep -F "id: '$rule_id'" <<< "$OUTPUT" | tail -n 1 || true)"
+    RULE_BLOCK="$(awk -v id="$rule_id" '
+        $0 ~ "id: \047" id "\047" {
+            capture=1
+        }
+        capture {
+            print
+        }
+        capture && $1 == "groups:" {
+            exit
+        }
+    ' <<< "$PHASE3_OUTPUT")"
 
-    if [[ -n "$MATCHED_LINE" ]]; then
-        MATCHED_RULE="$rule_id"
-
-        MATCHED_LEVEL="$(awk -v id="$rule_id" '
-            $0 ~ "id: \047" id "\047" {
-                found=1
-                next
-            }
-            found && $1 == "level:" {
-                gsub(/\047/, "", $2)
-                print $2
-                exit
-            }
-        ' <<< "$OUTPUT")"
-
-        break
+    if [[ -z "$RULE_BLOCK" ]]; then
+        continue
     fi
+
+    MATCHED_LEVEL="$(awk '
+        $1 == "level:" {
+            gsub(/\047/, "", $2)
+            print $2
+            exit
+        }
+    ' <<< "$RULE_BLOCK")"
+
+
+MATCHED_DESCRIPTION="$(
+RULE_BLOCK="$RULE_BLOCK" python - <<'PY'
+import os
+import re
+
+block = os.environ["RULE_BLOCK"]
+
+match = re.search(
+    r"^[ \t]*description: '(.*?)'[ \t]*$",
+    block,
+    re.MULTILINE | re.DOTALL
+)
+
+if match:
+    print(" ".join(match.group(1).split()))
+PY
+)"
+
+
+
+    MATCHED_RULES+=("$rule_id")
+    MATCHED_LEVELS+=("${MATCHED_LEVEL:-N/A}")
+    MATCHED_DESCRIPTIONS+=("${MATCHED_DESCRIPTION:-N/A}")
+    MATCHED_DETAILS+=("Rule ID: $rule_id | Level: ${MATCHED_LEVEL:-N/A} | Description: ${MATCHED_DESCRIPTION:-N/A}")
 done
 
-if [[ -n "$MATCHED_RULE" ]]; then
+if [[ ${#MATCHED_RULES[@]} -gt 0 ]]; then
     ACTUAL_RESULT="trigger"
 else
     ACTUAL_RESULT="no_trigger"
 fi
+
 
 if [[ "$ACTUAL_RESULT" == "$EXPECTED_RESULT" ]]; then
     TEST_STATUS="PASS"
@@ -100,28 +138,76 @@ else
     TEST_STATUS="FAIL"
 fi
 
+# Export structured test result for the Python runner
+CI_RESULT_JSON="$(
+    RULE_PATH="$RULE_PATH" \
+    RULE_IDS_DATA="$(printf '%s\n' "${RULE_IDS[@]}")" \
+    EXPECTED_RESULT="$EXPECTED_RESULT" \
+    ACTUAL_RESULT="$ACTUAL_RESULT" \
+    TEST_STATUS="$TEST_STATUS" \
+    MATCHED_RULES_DATA="$(printf '%s\n' "${MATCHED_RULES[@]}")" \
+    MATCHED_LEVELS_DATA="$(printf '%s\n' "${MATCHED_LEVELS[@]}")" \
+    MATCHED_DESCRIPTIONS_DATA="$(printf '%s\n' "${MATCHED_DESCRIPTIONS[@]}")" \
+    python - <<'PY'
+import json
+import os
+
+def read_lines(name):
+    return [
+        line for line in os.environ[name].splitlines()
+        if line
+    ]
+
+rule_ids = read_lines("RULE_IDS_DATA")
+matched_ids = read_lines("MATCHED_RULES_DATA")
+matched_levels = read_lines("MATCHED_LEVELS_DATA")
+matched_descriptions = read_lines("MATCHED_DESCRIPTIONS_DATA")
+
+result = {
+    "rule_path": os.environ["RULE_PATH"],
+    "rule_ids": rule_ids,
+    "expected": os.environ["EXPECTED_RESULT"],
+    "actual": os.environ["ACTUAL_RESULT"],
+    "status": os.environ["TEST_STATUS"],
+    "matched_rules": [
+        {
+            "id": rule_id,
+            "level": level,
+            "description": description,
+        }
+        for rule_id, level, description in zip(
+            matched_ids,
+            matched_levels,
+            matched_descriptions,
+        )
+    ],
+}
+
+print(json.dumps(result))
+PY
+)"
+
+echo "CI_RESULT_JSON:$CI_RESULT_JSON"
+
+
 echo
 echo "========== DETECTION TEST RESULT =========="
-echo "Rule file:       $RULE_PATH"
-echo "Rule IDs:        ${RULE_IDS[*]}"
-echo "Expected:        $EXPECTED_RESULT"
-echo "Actual:          $ACTUAL_RESULT"
-echo "Matched rule:    ${MATCHED_RULE:-None}"
-echo "Alert level:     ${MATCHED_LEVEL:-N/A}"
-echo "Verdict:         $TEST_STATUS"
-echo "==========================================="
+echo "Rule file:        $RULE_PATH"
+echo "Rules under test: ${RULE_IDS[*]}"
+echo "Expected:         $EXPECTED_RESULT"
+echo "Actual:           $ACTUAL_RESULT"
 
-if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    {
-        echo "rule_path=$RULE_PATH"
-        echo "rule_ids=${RULE_IDS[*]}"
-        echo "expected_result=$EXPECTED_RESULT"
-        echo "actual_result=$ACTUAL_RESULT"
-        echo "matched_rule=$MATCHED_RULE"
-        echo "matched_level=$MATCHED_LEVEL"
-        echo "test_status=$TEST_STATUS"
-    } >> "$GITHUB_OUTPUT"
+if [[ ${#MATCHED_RULES[@]} -gt 0 ]]; then
+    echo "Matched rules:"
+    for detail in "${MATCHED_DETAILS[@]}"; do
+        echo "  - $detail"
+    done
+else
+    echo "Matched rules:    None"
 fi
+
+echo "Verdict:          $TEST_STATUS"
+echo "==========================================="
 
 if [[ "$TEST_STATUS" == "FAIL" ]]; then
     echo "[FAIL] Actual detection behavior did not match expectations"
